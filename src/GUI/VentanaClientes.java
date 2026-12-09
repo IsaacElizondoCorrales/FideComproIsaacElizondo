@@ -1,16 +1,20 @@
 package GUI;
 
+import Redes.ClienteRed;
+import Redes.Servidor;
+import fidecomproisaacelizondo.Cliente;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.List;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Ventana gráfica para el Registro y Gestión de Clientes al por mayor.
  */
 public class VentanaClientes extends JFrame {//inicio clase
@@ -37,6 +41,8 @@ public class VentanaClientes extends JFrame {//inicio clase
         setLayout(new BorderLayout());
 
         inicializarComponentes();
+        agregarEventos();
+        cargarClientes();
     }//fin constructor
 
     private void inicializarComponentes() {//inicio inicializar
@@ -56,7 +62,7 @@ public class VentanaClientes extends JFrame {//inicio clase
         txtNombre.setForeground(ESPRESSO);
         txtNombre.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Nombre completo"
             )
         );
@@ -68,7 +74,7 @@ public class VentanaClientes extends JFrame {//inicio clase
         txtCedula.setForeground(ESPRESSO);
         txtCedula.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Cédula / Identificación"
             )
         );
@@ -80,7 +86,7 @@ public class VentanaClientes extends JFrame {//inicio clase
         txtCorreo.setForeground(ESPRESSO);
         txtCorreo.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Correo electrónico"
             )
         );
@@ -92,7 +98,7 @@ public class VentanaClientes extends JFrame {//inicio clase
         txtTelefono.setForeground(ESPRESSO);
         txtTelefono.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Teléfono"
             )
         );
@@ -103,7 +109,7 @@ public class VentanaClientes extends JFrame {//inicio clase
         scrollDir.setBounds(30, 175, 530, 60);
         scrollDir.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Dirección"
             )
         );
@@ -124,22 +130,9 @@ public class VentanaClientes extends JFrame {//inicio clase
         panelPrincipal.add(lblSubLista);
 
         String[] columnas = {
-            "ID", "Nombre", "Cédula", "Teléfono", "Correo", "Acciones"
+            "ID", "Nombre", "Cédula", "Teléfono", "Correo"
         };
-        Object[][] datos = {
-            {
-                "1", "Distribuidora La Unión S.A.", 
-                "3-101-123456", "2222-3333", 
-                "contacto@launion.com", "Editar / Eliminar"
-            },
-            {
-                "2", "Comercializadora del Sur", 
-                "3-101-987654", "8888-9999", 
-                "ventas@delsur.com", "Editar / Eliminar"
-            }
-        };
-
-        modeloTabla = new DefaultTableModel(datos, columnas);
+        modeloTabla = new DefaultTableModel(new Object[][]{}, columnas);
         tablaClientes = new JTable(modeloTabla);
         JScrollPane scrollTabla = new JScrollPane(tablaClientes);
         scrollTabla.setBounds(30, 285, 800, 260);
@@ -147,6 +140,98 @@ public class VentanaClientes extends JFrame {//inicio clase
 
         add(panelPrincipal, BorderLayout.CENTER);
     }//fin inicializar
+
+    private void agregarEventos() {//inicio agregarEventos
+        btnGuardarCliente.addActionListener(e -> {//inicio guardarCliente
+            String nombre = txtNombre.getText().trim();
+            String cedula = txtCedula.getText().trim();
+            String correo = txtCorreo.getText().trim();
+            String telefono = txtTelefono.getText().trim();
+
+            if (nombre.isEmpty() || cedula.isEmpty()) {//inicio validarCampos
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Ingrese al menos nombre y cédula.",
+                    "Advertencia",
+                    JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }//fin validarCampos
+
+            if (!Servidor.isServidorActivo()) {//inicio sinSrv
+                JOptionPane.showMessageDialog(
+                    this,
+                    "El servidor está inactivo.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }//fin sinSrv
+
+            Cliente nuevo = new Cliente(0, nombre, cedula, telefono, correo);
+            ClienteRed cliente = new ClienteRed("localhost", 5000);
+            if (!cliente.conectar()) {//inicio sinCon
+                JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudo conectar al servidor.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }//fin sinCon
+
+            Object resp = cliente.enviarPeticion(nuevo);
+            cliente.desconectar();
+
+            if (Boolean.TRUE.equals(resp)) {//inicio guardadoOk
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Cliente registrado correctamente.",
+                    "Éxito",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+                txtNombre.setText("");
+                txtCedula.setText("");
+                txtCorreo.setText("");
+                txtTelefono.setText("");
+                txtDireccion.setText("");
+                cargarClientes();
+            } else {//inicio guardadoErr
+                JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudo guardar el cliente.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+            }//fin guardadoErr
+        });//fin guardarCliente
+    }//fin agregarEventos
+
+    private void cargarClientes() {//inicio cargarClientes
+        modeloTabla.setRowCount(0);
+        if (!Servidor.isServidorActivo()) {//inicio srvOff
+            return;
+        }//fin srvOff
+        ClienteRed cliente = new ClienteRed("localhost", 5000);
+        if (cliente.conectar()) {//inicio conOk
+            Object resp = cliente.enviarPeticion("LISTAR_CLIENTES");
+            cliente.desconectar();
+            if (resp instanceof List<?>) {//inicio listaOk
+                for (Object obj : (List<?>) resp) {//inicio forCli
+                    if (obj instanceof Cliente) {//inicio esCli
+                        Cliente c = (Cliente) obj;
+                        modeloTabla.addRow(new Object[]{
+                            c.getIdCliente(),
+                            c.getNombre(),
+                            c.getCedula(),
+                            c.getTelefono(),
+                            c.getCorreo()
+                        });
+                    }//fin esCli
+                }//fin forCli
+            }//fin listaOk
+        }//fin conOk
+    }//fin cargarClientes
 
     public static void main(String[] args) {//inicio main
         SwingUtilities.invokeLater(() -> {//inicio lambda

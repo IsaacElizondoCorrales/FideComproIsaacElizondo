@@ -1,15 +1,21 @@
 package fidecomproisaacelizondo;
 
 import java.io.Serializable;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
- * Descripcion: Clase modelo Cliente basada en el diagrama de clases para FideCompro.
+ * Fecha: 9 de diciembre del 2026
+ * Descripcion: Clase modelo Cliente con persistencia JDBC en Derby.
  */
 public class Cliente implements Serializable {//inicio clase Cliente
 
@@ -32,9 +38,43 @@ public class Cliente implements Serializable {//inicio clase Cliente
         this.correo = correo;
     }//fin método ClienteParametros
 
-    public void registrarCliente() {//inicio método registrarCliente
-        System.out.println("Registrando cliente al por mayor: " + this.nombre);
+    public boolean registrarCliente() {//inicio método registrarCliente
+        String sql = "INSERT INTO clientes (nombre, cedula, telefono, correo) "
+                + "VALUES (?, ?, ?, ?)";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setString(1, this.nombre);
+            ps.setString(2, this.cedula);
+            ps.setString(3, this.telefono);
+            ps.setString(4, this.correo);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+            return false;
+        }//fin catch
     }//fin método registrarCliente
+
+    public static List<Cliente> listarDesdeBD() {//inicio método listarDesdeBD
+        List<Cliente> lista = new ArrayList<>();
+        String sql = "SELECT id_cliente, nombre, cedula, telefono, correo "
+                + "FROM clientes ORDER BY id_cliente";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {//inicio try
+            while (rs.next()) {//inicio while
+                lista.add(new Cliente(
+                    rs.getInt("id_cliente"),
+                    rs.getString("nombre"),
+                    rs.getString("cedula"),
+                    rs.getString("telefono"),
+                    rs.getString("correo")
+                ));
+            }//fin while
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+        }//fin catch
+        return lista;
+    }//fin método listarDesdeBD
 
     // Getters y Setters
     public int getIdCliente() {//inicio método getIdCliente

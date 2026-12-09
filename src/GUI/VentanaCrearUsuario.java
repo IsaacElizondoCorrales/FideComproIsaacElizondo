@@ -1,17 +1,20 @@
 package GUI;
 
+import Redes.ClienteRed;
+import Redes.Servidor;
+import fidecomproisaacelizondo.Usuario;
 import javax.swing.*;
 import java.awt.*;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
- * Descripcion: Ventana gráfica con validaciones individuales para 
- * el registro de nuevos usuarios en el sistema.
+ * Fecha: 9 de diciembre del 2026
+ * Descripcion: Ventana gráfica con validaciones individuales para
+ * el registro de nuevos usuarios en el sistema.
  */
 public class VentanaCrearUsuario extends JFrame {//inicio clase
 
@@ -54,7 +57,7 @@ public class VentanaCrearUsuario extends JFrame {//inicio clase
         txtNombreUsuario.setForeground(ESPRESSO);
         txtNombreUsuario.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Nombre de usuario"
             )
         );
@@ -66,14 +69,14 @@ public class VentanaCrearUsuario extends JFrame {//inicio clase
         txtContrasena.setForeground(ESPRESSO);
         txtContrasena.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Contraseña"
             )
         );
         panelPrincipal.add(txtContrasena);
 
         String[] roles = {
-            "Seleccionar rol...", "Administrador", 
+            "Seleccionar rol...", "Administrador",
             "Vendedor", "Inventario"
         };
         cbRol = new JComboBox<>(roles);
@@ -81,7 +84,7 @@ public class VentanaCrearUsuario extends JFrame {//inicio clase
         cbRol.setBackground(Color.WHITE);
         cbRol.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Rol del usuario"
             )
         );
@@ -112,40 +115,74 @@ public class VentanaCrearUsuario extends JFrame {//inicio clase
             String password = new String(
                 txtContrasena.getPassword()
             ).trim();
-            int rolSeleccionado = cbRol.getSelectedIndex();
+            int rolIdx = cbRol.getSelectedIndex();
 
             if (usuario.isEmpty()) {//inicio user
                 JOptionPane.showMessageDialog(
-                    this, 
-                    "Por favor, rellena el nombre de usuario.", 
-                    "Campo Vacío", 
+                    this,
+                    "Por favor, rellena el nombre de usuario.",
+                    "Campo Vacío",
                     JOptionPane.WARNING_MESSAGE
                 );
                 txtNombreUsuario.requestFocus();
             } else if (password.isEmpty()) {//inicio pass
                 JOptionPane.showMessageDialog(
-                    this, 
-                    "Por favor, rellena la contraseña.", 
-                    "Campo Vacío", 
+                    this,
+                    "Por favor, rellena la contraseña.",
+                    "Campo Vacío",
                     JOptionPane.WARNING_MESSAGE
                 );
                 txtContrasena.requestFocus();
-            } else if (rolSeleccionado == 0) {//inicio rol
+            } else if (rolIdx == 0) {//inicio rol
                 JOptionPane.showMessageDialog(
-                    this, 
-                    "Por favor, selecciona un rol de usuario válido.", 
-                    "Rol Requerido", 
+                    this,
+                    "Por favor, selecciona un rol de usuario válido.",
+                    "Rol Requerido",
                     JOptionPane.WARNING_MESSAGE
                 );
                 cbRol.requestFocus();
             } else {//inicio exito
-                JOptionPane.showMessageDialog(
-                    this, 
-                    "¡Usuario '" + usuario + "' guardado con éxito!", 
-                    "Registro Exitoso", 
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-                this.dispose();
+                if (!Servidor.isServidorActivo()) {//inicio sinSrv
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "El servidor está inactivo.",
+                        "Error de Conexión",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                    return;
+                }//fin sinSrv
+
+                Usuario nuevo = new Usuario(0, usuario, password, cbRol.getSelectedItem().toString());
+                ClienteRed cliente = new ClienteRed("localhost", 5000);
+                if (!cliente.conectar()) {//inicio sinCon
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudo conectar al servidor.",
+                        "Error de Conexión",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                    return;
+                }//fin sinCon
+
+                Object resp = cliente.enviarPeticion(nuevo);
+                cliente.desconectar();
+
+                if (Boolean.TRUE.equals(resp)) {//inicio guardadoOk
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "¡Usuario '" + usuario + "' guardado con éxito!",
+                        "Registro Exitoso",
+                        JOptionPane.INFORMATION_MESSAGE
+                    );
+                    this.dispose();
+                } else {//inicio guardadoErr
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudo registrar el usuario (verifique si ya existe).",
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                }//fin guardadoErr
             }//fin exito
         });//fin guardar
 

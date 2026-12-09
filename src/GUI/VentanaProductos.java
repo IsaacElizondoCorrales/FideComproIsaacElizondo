@@ -1,16 +1,20 @@
 package GUI;
 
+import Redes.ClienteRed;
+import Redes.Servidor;
+import fidecomproisaacelizondo.Producto;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.List;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Ventana gráfica para el Registro y Gestión de Productos e Inventario.
  */
 public class VentanaProductos extends JFrame {//inicio clase
@@ -39,6 +43,8 @@ public class VentanaProductos extends JFrame {//inicio clase
         setLayout(new BorderLayout());
 
         inicializarComponentes();
+        agregarEventos();
+        cargarProductos();
     }//fin constructor
 
     private void inicializarComponentes() {//inicio inicializar
@@ -58,7 +64,7 @@ public class VentanaProductos extends JFrame {//inicio clase
         txtNombreProducto.setForeground(ESPRESSO);
         txtNombreProducto.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Nombre del producto"
             )
         );
@@ -70,14 +76,14 @@ public class VentanaProductos extends JFrame {//inicio clase
         txtCodigoProducto.setForeground(ESPRESSO);
         txtCodigoProducto.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Código del producto"
             )
         );
         panelPrincipal.add(txtCodigoProducto);
 
         String[] tipos = {
-            "Seleccionar tipo...", "Alimentos", 
+            "Seleccionar tipo...", "Alimentos",
             "Bebidas", "Limpieza", "Higiene", "Otros"
         };
         cbTipoProducto = new JComboBox<>(tipos);
@@ -85,7 +91,7 @@ public class VentanaProductos extends JFrame {//inicio clase
         cbTipoProducto.setBackground(Color.WHITE);
         cbTipoProducto.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Tipo de producto"
             )
         );
@@ -97,7 +103,7 @@ public class VentanaProductos extends JFrame {//inicio clase
         txtStockActual.setForeground(ESPRESSO);
         txtStockActual.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Stock actual"
             )
         );
@@ -109,7 +115,7 @@ public class VentanaProductos extends JFrame {//inicio clase
         txtPrecioUnitario.setForeground(ESPRESSO);
         txtPrecioUnitario.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Precio unitario"
             )
         );
@@ -120,7 +126,7 @@ public class VentanaProductos extends JFrame {//inicio clase
         scrollDesc.setBounds(440, 175, 390, 65);
         scrollDesc.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Descripción (opcional)"
             )
         );
@@ -149,25 +155,10 @@ public class VentanaProductos extends JFrame {//inicio clase
         panelPrincipal.add(lblSubLista);
 
         String[] columnas = {
-            "ID", "Nombre", "Tipo", 
-            "Precio unitario", "Stock", "Acciones"
+            "ID", "Nombre", "Tipo",
+            "Precio unitario", "Stock"
         };
-        Object[][] datos = {
-            {
-                "1", "Café en grano 1kg", "Alimentos", 
-                "¢ 2,500.00", "50", "Editar / Eliminar"
-            },
-            {
-                "2", "Refresco 600ml", "Bebidas", 
-                "¢ 1,200.00", "120", "Editar / Eliminar"
-            },
-            {
-                "3", "Detergente líquido 1L", "Limpieza", 
-                "¢ 1,800.00", "35", "Editar / Eliminar"
-            }
-        };
-
-        modeloTabla = new DefaultTableModel(datos, columnas);
+        modeloTabla = new DefaultTableModel(new Object[][]{}, columnas);
         tablaProductos = new JTable(modeloTabla);
         JScrollPane scrollTabla = new JScrollPane(tablaProductos);
         scrollTabla.setBounds(30, 335, 800, 260);
@@ -175,6 +166,119 @@ public class VentanaProductos extends JFrame {//inicio clase
 
         add(panelPrincipal, BorderLayout.CENTER);
     }//fin inicializar
+
+    private void agregarEventos() {//inicio agregarEventos
+        btnLimpiar.addActionListener(e -> {//inicio limpiar
+            txtNombreProducto.setText("");
+            txtCodigoProducto.setText("");
+            cbTipoProducto.setSelectedIndex(0);
+            txtStockActual.setText("");
+            txtPrecioUnitario.setText("");
+            txtDescripcion.setText("");
+        });//fin limpiar
+
+        btnGuardarProducto.addActionListener(e -> {//inicio guardarProducto
+            String nombre = txtNombreProducto.getText().trim();
+            int tipoIdx = cbTipoProducto.getSelectedIndex();
+            String tipo = cbTipoProducto.getSelectedItem().toString();
+            String stockTxt = txtStockActual.getText().trim();
+            String precioTxt = txtPrecioUnitario.getText().trim();
+
+            if (nombre.isEmpty() || tipoIdx == 0 || stockTxt.isEmpty() || precioTxt.isEmpty()) {//inicio validarCampos
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Complete nombre, tipo, stock y precio.",
+                    "Advertencia",
+                    JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }//fin validarCampos
+
+            int stock;
+            double precio;
+            try {//inicio parseNums
+                stock = Integer.parseInt(stockTxt);
+                precio = Double.parseDouble(precioTxt);
+            } catch (NumberFormatException ex) {//inicio errorNum
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Stock y precio deben ser numéricos válidos.",
+                    "Error de Formato",
+                    JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }//fin errorNum
+
+            if (!Servidor.isServidorActivo()) {//inicio sinSrv
+                JOptionPane.showMessageDialog(
+                    this,
+                    "El servidor está inactivo.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }//fin sinSrv
+
+            Producto nuevo = new Producto(0, nombre, tipo, precio, stock);
+            ClienteRed cliente = new ClienteRed("localhost", 5000);
+            if (!cliente.conectar()) {//inicio sinCon
+                JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudo conectar al servidor.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }//fin sinCon
+
+            Object resp = cliente.enviarPeticion(nuevo);
+            cliente.desconectar();
+
+            if (Boolean.TRUE.equals(resp)) {//inicio guardadoOk
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Producto guardado correctamente.",
+                    "Éxito",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+                btnLimpiar.doClick();
+                cargarProductos();
+            } else {//inicio guardadoErr
+                JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudo guardar el producto.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+            }//fin guardadoErr
+        });//fin guardarProducto
+    }//fin agregarEventos
+
+    private void cargarProductos() {//inicio cargarProductos
+        modeloTabla.setRowCount(0);
+        if (!Servidor.isServidorActivo()) {//inicio srvOff
+            return;
+        }//fin srvOff
+        ClienteRed cliente = new ClienteRed("localhost", 5000);
+        if (cliente.conectar()) {//inicio conOk
+            Object resp = cliente.enviarPeticion("LISTAR_PRODUCTOS");
+            cliente.desconectar();
+            if (resp instanceof List<?>) {//inicio listaOk
+                for (Object obj : (List<?>) resp) {//inicio forProd
+                    if (obj instanceof Producto) {//inicio esProd
+                        Producto p = (Producto) obj;
+                        modeloTabla.addRow(new Object[]{
+                            p.getIdProducto(),
+                            p.getNombrePro(),
+                            p.getTipoProducto(),
+                            String.format("%.2f", p.getPrecioUnitario()),
+                            p.getStockActual()
+                        });
+                    }//fin esProd
+                }//fin forProd
+            }//fin listaOk
+        }//fin conOk
+    }//fin cargarProductos
 
     public static void main(String[] args) {//inicio main
         SwingUtilities.invokeLater(() -> {//inicio lambda

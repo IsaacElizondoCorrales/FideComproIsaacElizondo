@@ -1,14 +1,12 @@
 package fidecomproisaacelizondo;
-
 import java.io.Serializable;
-
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Clase DetalleFactura para asociar productos y cantidades en la transacción.
  */
 public class DetalleFactura implements Serializable {//inicio clase DetalleFactura

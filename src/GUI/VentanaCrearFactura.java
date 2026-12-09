@@ -1,23 +1,38 @@
 package GUI;
 
+import Redes.ClienteRed;
+import Redes.Servidor;
+import fidecomproisaacelizondo.Cliente;
+import fidecomproisaacelizondo.DetalleFactura;
+import fidecomproisaacelizondo.Factura;
+import fidecomproisaacelizondo.Producto;
+import fidecomproisaacelizondo.Usuario;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Ventana gráfica para la Creación y Emisión de Facturas al por mayor.
  */
 public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFactura
 
-    private JComboBox<String> cbCliente;
+    private Usuario usuarioActual;
+    private List<Cliente> clientesDisponibles = new ArrayList<>();
+    private List<Producto> productosDisponibles = new ArrayList<>();
+    private List<DetalleFactura> detallesFactura = new ArrayList<>();
+
+    private JComboBox<Cliente> cbCliente;
     private JTextField txtFecha;
-    private JTextField txtBuscarProducto;
+    private JComboBox<Producto> cbProducto;
     private JTextField txtCantidad;
     private JButton btnAgregarProducto;
     private JButton btnGenerarFactura;
@@ -26,17 +41,22 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
     private JLabel lblSubtotalValor;
     private JLabel lblImpuestosValor;
     private JLabel lblTotalValor;
-    private JTable tablaFacturasRecientes;
-    private DefaultTableModel modeloRecientes;
 
-    public VentanaCrearFactura() {//inicio método VentanaCrearFacturaConstructor
+    public VentanaCrearFactura() {//inicio constructorVacio
+        this(null);
+    }//fin constructorVacio
+
+    public VentanaCrearFactura(Usuario usuarioActual) {//inicio método VentanaCrearFacturaConstructor
+        this.usuarioActual = usuarioActual;
         setTitle("FideCompro - Crear Factura");
-        setSize(950, 750);
+        setSize(950, 620);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
 
         inicializarComponentes();
+        agregarEventos();
+        cargarDatos();
     }//fin método VentanaCrearFacturaConstructor
 
     private void inicializarComponentes() {//inicio método inicializarComponentes
@@ -44,34 +64,30 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         panelPrincipal.setLayout(null);
         panelPrincipal.setBackground(new Color(245, 245, 245));
 
-        // Título de la sección
         JLabel lblTitulo = new JLabel("Crear Factura");
         lblTitulo.setFont(new Font("Arial", Font.BOLD, 18));
         lblTitulo.setBounds(30, 20, 300, 25);
         panelPrincipal.add(lblTitulo);
 
-        // Selector de Cliente y Fecha
-        String[] clientes = {"Seleccionar cliente...", "Distribuidora La Unión S.A.", "Comercializadora del Sur"};
-        cbCliente = new JComboBox<>(clientes);
+        cbCliente = new JComboBox<>();
         cbCliente.setBounds(30, 60, 480, 40);
         cbCliente.setBorder(BorderFactory.createTitledBorder("Cliente"));
         panelPrincipal.add(cbCliente);
 
-        txtFecha = new JTextField("2026-11-04");
+        txtFecha = new JTextField(LocalDate.now().toString());
         txtFecha.setBounds(530, 60, 370, 40);
         txtFecha.setBorder(BorderFactory.createTitledBorder("Fecha de emisión"));
         panelPrincipal.add(txtFecha);
 
-        // Sección de Búsqueda de Productos para la Factura
         JLabel lblSubProd = new JLabel("Productos");
         lblSubProd.setFont(new Font("Arial", Font.BOLD, 14));
         lblSubProd.setBounds(30, 115, 200, 20);
         panelPrincipal.add(lblSubProd);
 
-        txtBuscarProducto = new JTextField();
-        txtBuscarProducto.setBounds(30, 140, 580, 35);
-        txtBuscarProducto.setBorder(BorderFactory.createTitledBorder("Buscar producto..."));
-        panelPrincipal.add(txtBuscarProducto);
+        cbProducto = new JComboBox<>();
+        cbProducto.setBounds(30, 140, 580, 35);
+        cbProducto.setBorder(BorderFactory.createTitledBorder("Seleccionar producto"));
+        panelPrincipal.add(cbProducto);
 
         txtCantidad = new JTextField("1");
         txtCantidad.setBounds(625, 140, 130, 35);
@@ -84,63 +100,162 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         btnAgregarProducto.setForeground(Color.WHITE);
         panelPrincipal.add(btnAgregarProducto);
 
-        // Tabla de Detalle de Factura
-        String[] columnasDetalle = {"ID", "Nombre", "Tipo", "Precio unitario", "Cantidad", "Subtotal", "Acciones"};
-        Object[][] datosDetalle = {}; // Inicialmente vacío o con datos de prueba
-        modeloDetalle = new DefaultTableModel(datosDetalle, columnasDetalle);
+        String[] columnasDetalle = {"ID", "Nombre", "Tipo", "Precio unitario", "Cantidad", "Subtotal"};
+        modeloDetalle = new DefaultTableModel(new Object[][]{}, columnasDetalle);
         tablaDetalle = new JTable(modeloDetalle);
         JScrollPane scrollDetalle = new JScrollPane(tablaDetalle);
-        scrollDetalle.setBounds(30, 185, 870, 140);
+        scrollDetalle.setBounds(30, 185, 870, 170);
         panelPrincipal.add(scrollDetalle);
 
-        // Totales (Subtotal, Impuestos 13%, Total)
         JLabel lblSubtotalTexto = new JLabel("Subtotal:");
-        lblSubtotalTexto.setBounds(650, 335, 100, 20);
+        lblSubtotalTexto.setBounds(650, 370, 100, 20);
         panelPrincipal.add(lblSubtotalTexto);
-        lblSubtotalValor = new JLabel("¢ 0.00", JLabel.RIGHT);
-        lblSubtotalValor.setBounds(770, 335, 130, 20);
+        lblSubtotalValor = new JLabel("0.00", JLabel.RIGHT);
+        lblSubtotalValor.setBounds(770, 370, 130, 20);
         panelPrincipal.add(lblSubtotalValor);
 
         JLabel lblImpuestosTexto = new JLabel("Impuestos (13%):");
-        lblImpuestosTexto.setBounds(650, 360, 120, 20);
+        lblImpuestosTexto.setBounds(650, 395, 120, 20);
         panelPrincipal.add(lblImpuestosTexto);
-        lblImpuestosValor = new JLabel("¢ 0.00", JLabel.RIGHT);
-        lblImpuestosValor.setBounds(770, 360, 130, 20);
+        lblImpuestosValor = new JLabel("0.00", JLabel.RIGHT);
+        lblImpuestosValor.setBounds(770, 395, 130, 20);
         panelPrincipal.add(lblImpuestosValor);
 
         JLabel lblTotalTexto = new JLabel("Total:");
         lblTotalTexto.setFont(new Font("Arial", Font.BOLD, 13));
-        lblTotalTexto.setBounds(650, 385, 100, 20);
+        lblTotalTexto.setBounds(650, 420, 100, 20);
         panelPrincipal.add(lblTotalTexto);
-        lblTotalValor = new JLabel("¢ 0.00", JLabel.RIGHT);
+        lblTotalValor = new JLabel("0.00", JLabel.RIGHT);
         lblTotalValor.setFont(new Font("Arial", Font.BOLD, 13));
-        lblTotalValor.setBounds(770, 385, 130, 20);
+        lblTotalValor.setBounds(770, 420, 130, 20);
         panelPrincipal.add(lblTotalValor);
 
         btnGenerarFactura = new JButton("Generar factura");
-        btnGenerarFactura.setBounds(740, 415, 160, 35);
+        btnGenerarFactura.setBounds(740, 460, 160, 35);
         btnGenerarFactura.setBackground(new Color(110, 110, 110));
         btnGenerarFactura.setForeground(Color.WHITE);
         panelPrincipal.add(btnGenerarFactura);
 
-        // Tabla inferior: Facturas Recientes
-        JLabel lblSubRecientes = new JLabel("Facturas recientes");
-        lblSubRecientes.setFont(new Font("Arial", Font.BOLD, 14));
-        lblSubRecientes.setBounds(30, 440, 200, 20);
-        panelPrincipal.add(lblSubRecientes);
-
-        String[] columnasRecientes = {"ID", "Cliente", "Fecha", "Total", "Estado", "Acciones"};
-        Object[][] datosRecientes = {
-            {"1", "Distribuidora La Unión S.A.", "2026-11-01", "¢ 59,664.00", "Generada", "Ver / PDF"}
-        };
-        modeloRecientes = new DefaultTableModel(datosRecientes, columnasRecientes);
-        tablaFacturasRecientes = new JTable(modeloRecientes);
-        JScrollPane scrollRecientes = new JScrollPane(tablaFacturasRecientes);
-        scrollRecientes.setBounds(30, 470, 870, 200);
-        panelPrincipal.add(scrollRecientes);
-
         add(panelPrincipal, BorderLayout.CENTER);
     }//fin método inicializarComponentes
+
+    private void cargarDatos() {//inicio cargarDatos
+        cbCliente.removeAllItems();
+        cbProducto.removeAllItems();
+        clientesDisponibles.clear();
+        productosDisponibles.clear();
+
+        if (!Servidor.isServidorActivo()) {//inicio srvOff
+            return;
+        }//fin srvOff
+
+        ClienteRed red = new ClienteRed("localhost", 5000);
+        if (red.conectar()) {//inicio conOk
+            Object respCli = red.enviarPeticion("LISTAR_CLIENTES");
+            if (respCli instanceof List<?>) {//inicio cliOk
+                for (Object o : (List<?>) respCli) {//inicio forC
+                    if (o instanceof Cliente) {//inicio isC
+                        Cliente c = (Cliente) o;
+                        clientesDisponibles.add(c);
+                        cbCliente.addItem(c);
+                    }//fin isC
+                }//fin forC
+            }//fin cliOk
+
+            Object respProd = red.enviarPeticion("LISTAR_PRODUCTOS");
+            if (respProd instanceof List<?>) {//inicio prodOk
+                for (Object o : (List<?>) respProd) {//inicio forP
+                    if (o instanceof Producto) {//inicio isP
+                        Producto p = (Producto) o;
+                        productosDisponibles.add(p);
+                        cbProducto.addItem(p);
+                    }//fin isP
+                }//fin forP
+            }//fin prodOk
+            red.desconectar();
+        }//fin conOk
+    }//fin cargarDatos
+
+    private void agregarEventos() {//inicio agregarEventos
+        btnAgregarProducto.addActionListener(e -> {//inicio agregarProd
+            Producto sel = (Producto) cbProducto.getSelectedItem();
+            if (sel == null) {//inicio sinProd
+                return;
+            }//fin sinProd
+
+            int cant;
+            try {//inicio parseCant
+                cant = Integer.parseInt(txtCantidad.getText().trim());
+            } catch (NumberFormatException ex) {//inicio errCant
+                JOptionPane.showMessageDialog(this, "Cantidad inválida.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }//fin errCant
+
+            if (cant <= 0 || cant > sel.getStockActual()) {//inicio validarStock
+                JOptionPane.showMessageDialog(this, "Cantidad sin stock suficiente.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                return;
+            }//fin validarStock
+
+            DetalleFactura det = new DetalleFactura(sel, cant);
+            detallesFactura.add(det);
+            modeloDetalle.addRow(new Object[]{
+                sel.getIdProducto(),
+                sel.getNombrePro(),
+                sel.getTipoProducto(),
+                String.format("%.2f", sel.getPrecioUnitario()),
+                cant,
+                String.format("%.2f", det.getSubtotal())
+            });
+            actualizarTotales();
+        });//inicio agregarProd
+
+        btnGenerarFactura.addActionListener(e -> {//inicio generarFac
+            Cliente cliSel = (Cliente) cbCliente.getSelectedItem();
+            if (cliSel == null || detallesFactura.isEmpty()) {//inicio validarFac
+                JOptionPane.showMessageDialog(this, "Seleccione cliente y agregue al menos un producto.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                return;
+            }//fin validarFac
+
+            if (!Servidor.isServidorActivo()) {//inicio sinSrv
+                JOptionPane.showMessageDialog(this, "El servidor está inactivo.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }//fin sinSrv
+
+            Usuario u = (usuarioActual != null) ? usuarioActual : new Usuario(1, "admin", "", "Administrador");
+            Factura factura = new Factura(0, txtFecha.getText().trim(), cliSel, u, new ArrayList<>(detallesFactura));
+
+            ClienteRed red = new ClienteRed("localhost", 5000);
+            if (!red.conectar()) {//inicio sinCon
+                JOptionPane.showMessageDialog(this, "No se pudo conectar al servidor.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }//fin sinCon
+
+            Object resp = red.enviarPeticion(factura);
+            red.desconectar();
+
+            if (Boolean.TRUE.equals(resp)) {//inicio facOk
+                JOptionPane.showMessageDialog(this, "Factura guardada y archivo generado.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                detallesFactura.clear();
+                modeloDetalle.setRowCount(0);
+                actualizarTotales();
+                cargarDatos();
+            } else {//inicio facErr
+                JOptionPane.showMessageDialog(this, "No se pudo generar la factura.", "Error", JOptionPane.ERROR_MESSAGE);
+            }//fin facErr
+        });//fin generarFac
+    }//fin agregarEventos
+
+    private void actualizarTotales() {//inicio actualizarTotales
+        double sub = 0.0;
+        for (DetalleFactura d : detallesFactura) {//inicio forTot
+            sub += d.getSubtotal();
+        }//fin forTot
+        double imp = sub * 0.13;
+        double tot = sub + imp;
+        lblSubtotalValor.setText(String.format("%.2f", sub));
+        lblImpuestosValor.setText(String.format("%.2f", imp));
+        lblTotalValor.setText(String.format("%.2f", tot));
+    }//fin actualizarTotales
 
     public static void main(String[] args) {//inicio método main
         SwingUtilities.invokeLater(() -> {//inicio lambda mainCrearFactura

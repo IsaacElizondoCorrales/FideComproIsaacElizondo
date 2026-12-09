@@ -1,15 +1,19 @@
 package fidecomproisaacelizondo;
-
 import java.io.Serializable;
-
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
- * Descripcion: Clase modelo Producto para la gestión de inventario al por mayor.
+ * Fecha: 9 de diciembre del 2026
+ * Descripcion: Clase modelo Producto con persistencia JDBC en Derby.
  */
 public class Producto implements Serializable {//inicio clase Producto
 
@@ -37,6 +41,57 @@ public class Producto implements Serializable {//inicio clase Producto
             this.stockActual -= cantidadVendida;
         }//fin if validarCantidadStock
     }//fin método actualizarStock
+
+    public boolean guardarEnBD() {//inicio método guardarEnBD
+        String sql = "INSERT INTO productos (nombre_pro, tipo_producto, precio_unitario, stock_actual) "
+                + "VALUES (?, ?, ?, ?)";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setString(1, this.nombrePro);
+            ps.setString(2, this.tipoProducto);
+            ps.setDouble(3, this.precioUnitario);
+            ps.setInt(4, this.stockActual);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+            return false;
+        }//fin catch
+    }//fin método guardarEnBD
+
+    public static List<Producto> listarDesdeBD() {//inicio método listarDesdeBD
+        List<Producto> lista = new ArrayList<>();
+        String sql = "SELECT id_producto, nombre_pro, tipo_producto, precio_unitario, stock_actual "
+                + "FROM productos ORDER BY id_producto";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {//inicio try
+            while (rs.next()) {//inicio while
+                lista.add(new Producto(
+                    rs.getInt("id_producto"),
+                    rs.getString("nombre_pro"),
+                    rs.getString("tipo_producto"),
+                    rs.getDouble("precio_unitario"),
+                    rs.getInt("stock_actual")
+                ));
+            }//fin while
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+        }//fin catch
+        return lista;
+    }//fin método listarDesdeBD
+
+    public boolean actualizarStockEnBD() {//inicio método actualizarStockEnBD
+        String sql = "UPDATE productos SET stock_actual = ? WHERE id_producto = ?";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setInt(1, this.stockActual);
+            ps.setInt(2, this.idProducto);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+            return false;
+        }//fin catch
+    }//fin método actualizarStockEnBD
 
     // Getters y Setters
     public int getIdProducto() {//inicio método getIdProducto

@@ -4,16 +4,18 @@ import Redes.Servidor;
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Ventana de control con lógica funcional para el Servidor de sockets FideCompro.
  */
 public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
@@ -22,7 +24,7 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
     private JButton btnIniciarServidor;
     private JButton btnDetenerServidor;
     private JLabel lblEstado;
-    
+
     private ServerSocket servidorSocket;
     private boolean servidorActivo;
     private Thread hiloServidor;
@@ -39,7 +41,6 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
     }//fin método VentanaServidorConstructor
 
     private void inicializarComponentes() {//inicio método inicializarComponentes
-        // Panel Superior: Título y Estado
         JPanel panelSuperior = new JPanel(new GridLayout(2, 1));
         panelSuperior.setBackground(new Color(230, 230, 230));
         panelSuperior.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
@@ -55,7 +56,6 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
 
         add(panelSuperior, BorderLayout.NORTH);
 
-        // Panel Central: Log / Registro de Eventos
         txtLogServidor = new JTextArea();
         txtLogServidor.setEditable(false);
         txtLogServidor.setFont(new Font("Monospaced", Font.PLAIN, 12));
@@ -65,7 +65,6 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
         scrollLog.setBorder(BorderFactory.createTitledBorder("Log de Conexiones P2P / Concurrencia"));
         add(scrollLog, BorderLayout.CENTER);
 
-        // Panel Inferior: Botones de Acción
         JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         panelInferior.setBackground(new Color(240, 240, 240));
 
@@ -94,14 +93,11 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
 
     private void iniciarServidorGUI() {//inicio método iniciarServidorGUI
         servidorActivo = true;
-        
-        // ---> AQUÍ CAMBIAS EL ESTADO GLOBAL PARA QUE EL LOGIN LO RECONOZCA <---
-        // (Asegúrate de tener un método estático setActivo(true) en tu clase Servidor)
-        Redes.Servidor.setActivo(true); 
+        Servidor.setActivo(true);
 
         btnIniciarServidor.setEnabled(false);
         btnDetenerServidor.setEnabled(true);
-        lblEstado.setText("Estado: Servidor Activo (Escuchando en puerto 5000)");
+        lblEstado.setText("Estado: Servidor Activo (en puerto 5000)");
         lblEstado.setForeground(new Color(0, 128, 0));
         txtLogServidor.append("[SISTEMA] Servidor iniciado correctamente.\n");
 
@@ -110,20 +106,76 @@ public class VentanaServidor extends JFrame {//inicio clase VentanaServidor
                 servidorSocket = new ServerSocket(5000);
                 while (servidorActivo) {//inicio while aceptarClientes
                     Socket clienteSocket = servidorSocket.accept();
-                    txtLogServidor.append("[CONEXIÓN] Nuevo cliente conectado desde: " + clienteSocket.getInetAddress() + "\n");
+                    String ipCliente = clienteSocket.getInetAddress().toString();
+                    SwingUtilities.invokeLater(() -> {//inicio logCliente
+                        txtLogServidor.append("[CONEXIÓN] Nuevo cliente conectado desde: " + ipCliente + "\n");
+                    });//fin logCliente
+                    new Thread(() -> {//inicio hiloAtencion
+                        try (ObjectOutputStream out = new ObjectOutputStream(clienteSocket.getOutputStream());
+                             ObjectInputStream in = new ObjectInputStream(clienteSocket.getInputStream())) {//inicio tryStreams
+                            out.flush();
+                            Object peticion;
+                            while (servidorActivo && (peticion = in.readObject()) != null) {//inicio whilePeticion
+                                Object respuesta = procesarPeticionLocal(peticion);
+                                out.writeObject(respuesta);
+                                out.flush();
+                            }//fin whilePeticion
+                        } catch (Exception ex) {//inicio catchCliente
+                            SwingUtilities.invokeLater(() -> {//inicio logDesconexion
+                                txtLogServidor.append("[INFO] Cliente desconectado: " + ipCliente + "\n");
+                            });//fin logDesconexion
+                        } finally {//inicio finallyCliente
+                            try {//inicio cerrarSocketCliente
+                                clienteSocket.close();
+                            } catch (IOException ignored) {//inicio ignored
+                            }//fin ignored
+                        }//fin finallyCliente
+                    }).start();//fin hiloAtencion
                 }//fin while aceptarClientes
             } catch (IOException ex) {//inicio catch errorSocketServidor
-                if (servidorActivo) {
-                    txtLogServidor.append("[ERROR] El servidor se detuvo inesperadamente: " + ex.getMessage() + "\n");
-                }
+                if (servidorActivo) {//inicio ifActivo
+                    SwingUtilities.invokeLater(() -> {//inicio logError
+                        txtLogServidor.append("[ERROR] El servidor se detuvo inesperadamente: " + ex.getMessage() + "\n");
+                    });//fin logError
+                }//fin ifActivo
             }//fin catch errorSocketServidor
         });//fin hilo escuchandoSockets
-        
+
         hiloServidor.start();
     }//fin método iniciarServidorGUI
 
+    private Object procesarPeticionLocal(Object peticion) {//inicio procesarPeticionLocal
+        if (peticion instanceof String) {//inicio ifString
+            String comando = ((String) peticion).trim();
+            if ("LISTAR_PRODUCTOS".equals(comando)) {//inicio listarProd
+                return fidecomproisaacelizondo.Producto.listarDesdeBD();
+            } else if ("LISTAR_CLIENTES".equals(comando)) {//inicio listarCli
+                return fidecomproisaacelizondo.Cliente.listarDesdeBD();
+            } else if (comando.startsWith("LOGIN;")) {//inicio loginCmd
+                String[] partes = comando.split(";");
+                if (partes.length >= 3) {//inicio validarLogin
+                    return fidecomproisaacelizondo.Usuario.buscarEnBD(partes[1], partes[2]);
+                }//fin validarLogin
+                return null;
+            }//fin loginCmd
+            return "OK";
+        } else if (peticion instanceof fidecomproisaacelizondo.Usuario) {//inicio regUsuario
+            return ((fidecomproisaacelizondo.Usuario) peticion).registrarEnBD();
+        } else if (peticion instanceof fidecomproisaacelizondo.Cliente) {//inicio regCliente
+            return ((fidecomproisaacelizondo.Cliente) peticion).registrarCliente();
+        } else if (peticion instanceof fidecomproisaacelizondo.Producto) {//inicio regProducto
+            return ((fidecomproisaacelizondo.Producto) peticion).guardarEnBD();
+        } else if (peticion instanceof fidecomproisaacelizondo.Factura) {//inicio regFactura
+            fidecomproisaacelizondo.Factura f = (fidecomproisaacelizondo.Factura) peticion;
+            boolean ok = f.guardarEnBD();
+            return ok && f.generarArchivoFactura();
+        }//fin ifString
+        return false;
+    }//fin procesarPeticionLocal
+
     private void detenerServidorGUI() {//inicio método detenerServidorGUI
         servidorActivo = false;
+        Servidor.setActivo(false);
         try {//inicio try cerrarSocketServidor
             if (servidorSocket != null && !servidorSocket.isClosed()) {//inicio if validarSocketAbierto
                 servidorSocket.close();

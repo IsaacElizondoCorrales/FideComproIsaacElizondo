@@ -1,14 +1,16 @@
 package Redes;
+
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
+
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
+ * Fecha: 9 de diciembre del 2026
  * Descripcion: Clase ClienteRed para gestionar la conexión de Sockets con el servidor FideCompro.
  */
 public class ClienteRed {//inicio clase ClienteRed
@@ -28,6 +30,7 @@ public class ClienteRed {//inicio clase ClienteRed
         try {//inicio try conexionServidor
             socket = new Socket(servidorIP, puerto);
             salida = new ObjectOutputStream(socket.getOutputStream());
+            salida.flush();
             entrada = new ObjectInputStream(socket.getInputStream());
             System.out.println("Conectado exitosamente al servidor en " + servidorIP + ":" + puerto);
             return true;
@@ -37,7 +40,7 @@ public class ClienteRed {//inicio clase ClienteRed
         }//fin catch errorConexion
     }//fin método conectar
 
-    public Object enviarPeticion(Object peticion) {//inicio método enviarPeticion
+    public synchronized Object enviarPeticion(Object peticion) {//inicio método enviarPeticion
         try {//inicio try enviarObjeto
             if (salida != null && entrada != null) {//inicio if validarStreams
                 salida.writeObject(peticion);

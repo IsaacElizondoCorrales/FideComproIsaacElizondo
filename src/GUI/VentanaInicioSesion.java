@@ -1,17 +1,19 @@
 package GUI;
 
+import Redes.ClienteRed;
+import Redes.Servidor;
+import fidecomproisaacelizondo.Usuario;
 import javax.swing.*;
 import java.awt.*;
-
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3 (Final): Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
- * Descripcion: Ventana de Inicio de Sesión con validación 
- * de servidor activo y redirección al menú principal.
+ * Fecha: 9 de diciembre del 2026
+ * Descripcion: Ventana de Inicio de Sesión con validación
+ * de servidor activo y redirección al menú principal.
  */
 public class VentanaInicioSesion extends JFrame {//inicio clase
 
@@ -48,7 +50,7 @@ public class VentanaInicioSesion extends JFrame {//inicio clase
         panelPrincipal.add(lblTitulo);
 
         JLabel lblSub = new JLabel(
-            "Sistema de Facturación al por Mayor", 
+            "Sistema de Facturación al por Mayor",
             JLabel.CENTER
         );
         lblSub.setFont(new Font("Arial", Font.PLAIN, 12));
@@ -62,7 +64,7 @@ public class VentanaInicioSesion extends JFrame {//inicio clase
         txtUsuario.setForeground(ESPRESSO);
         txtUsuario.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Usuario"
             )
         );
@@ -74,7 +76,7 @@ public class VentanaInicioSesion extends JFrame {//inicio clase
         txtContrasena.setForeground(ESPRESSO);
         txtContrasena.setBorder(
             BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(AZUL_PETROLEO), 
+                BorderFactory.createLineBorder(AZUL_PETROLEO),
                 "Contraseña"
             )
         );
@@ -110,41 +112,61 @@ public class VentanaInicioSesion extends JFrame {//inicio clase
 
             if (usuario.isEmpty() || password.isEmpty()) {//inicio vacio
                 JOptionPane.showMessageDialog(
-                    this, 
-                    "Por favor ingrese usuario y contraseña.", 
-                    "Advertencia", 
+                    this,
+                    "Por favor ingrese usuario y contraseña.",
+                    "Advertencia",
                     JOptionPane.WARNING_MESSAGE
                 );
             } else {//inicio conexion
-                boolean servidorDisponible = Redes.Servidor
-                    .isServidorActivo(); 
-                
-                if (!servidorDisponible) {//inicio caido
+                if (!Servidor.isServidorActivo()) {//inicio caido
                     JOptionPane.showMessageDialog(
-                        this, 
-                        "El servidor de FideCompro está inactivo.\n" +
-                        "Debe encender el servidor antes de ingresar.", 
-                        "Error de Conexión", 
+                        this,
+                        "El servidor de FideCompro está inactivo.\n"
+                        + "Debe encender el servidor antes de ingresar.",
+                        "Error de Conexión",
                         JOptionPane.ERROR_MESSAGE
                     );
-                    return; 
+                    return;
                 }//fin caido
 
-                JOptionPane.showMessageDialog(
-                    this, 
-                    "¡Bienvenido, " + usuario + "!", 
-                    "Acceso Exitoso", 
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-                
-                VentanaMenuPrincipal menu = new VentanaMenuPrincipal();
-                menu.setVisible(true);
-                this.dispose();
+                ClienteRed cliente = new ClienteRed("localhost", 5000);
+                if (!cliente.conectar()) {//inicio falloSocket
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudo establecer conexión con el servidor.",
+                        "Error de Conexión",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                    return;
+                }//fin falloSocket
+
+                Object resp = cliente.enviarPeticion("LOGIN;" + usuario + ";" + password);
+                cliente.desconectar();
+
+                if (resp instanceof Usuario) {//inicio valido
+                    Usuario u = (Usuario) resp;
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "¡Bienvenido, " + u.getNombreUsuario() + "!",
+                        "Acceso Exitoso",
+                        JOptionPane.INFORMATION_MESSAGE
+                    );
+                    VentanaMenuPrincipal menu = new VentanaMenuPrincipal(u);
+                    menu.setVisible(true);
+                    this.dispose();
+                } else {//inicio invalido
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "Usuario o contraseña incorrectos.",
+                        "Error de Autenticación",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                }//fin invalido
             }//fin conexion
         });//fin login
 
         btnCrearCuenta.addActionListener(e -> {//inicio registro
-            VentanaCrearUsuario ventanaRegistro = 
+            VentanaCrearUsuario ventanaRegistro =
                 new VentanaCrearUsuario();
             ventanaRegistro.setVisible(true);
         });//fin registro
@@ -156,4 +178,4 @@ public class VentanaInicioSesion extends JFrame {//inicio clase
         });//fin lambda
     }//fin main
 
-}//fin clase
+}//fin clase 

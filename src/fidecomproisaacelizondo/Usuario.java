@@ -1,15 +1,19 @@
 package fidecomproisaacelizondo;
 
 import java.io.Serializable;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente 
+ * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
  * 3er Cuatrimestre
- * Avance 2: Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales 
+ * Avance 3: Proyecto 1 - FideCompro
+ * Creado por: Isaac Andres Elizondo Corrales
  * Profesor: Mario Alberto Vargas Montes
- * Fecha: Noviembre del 2026
- * Descripcion: Clase modelo Usuario basada en el diagrama de clases para FideCompro.
+ * Fecha: 9 de diciembre 2026
+ * Descripcion: Clase modelo Usuario con persistencia JDBC en Derby.
  */
 public class Usuario implements Serializable {//inicio clase Usuario
 
@@ -20,12 +24,10 @@ public class Usuario implements Serializable {//inicio clase Usuario
     private String contrasena;
     private String rol;
 
-    // Constructor vacío
     public Usuario() {//inicio método UsuarioVacio
     }//fin método UsuarioVacio
 
-    // Constructor con parámetros
-    public Usuario(int idUsuario, String nombreUsuario, String contrasena, 
+    public Usuario(int idUsuario, String nombreUsuario, String contrasena,
             String rol) {//inicio método UsuarioParametros
         this.idUsuario = idUsuario;
         this.nombreUsuario = nombreUsuario;
@@ -33,16 +35,54 @@ public class Usuario implements Serializable {//inicio clase Usuario
         this.rol = rol;
     }//fin método UsuarioParametros
 
-    // Método de autenticación según diagrama de clases
     public boolean autenticar(String nombreUsuario, String contrasena) {//inicio método autenticar
         if (this.nombreUsuario != null && this.contrasena != null) {//inicio if validarNulos
-            if (this.nombreUsuario.equals(nombreUsuario) && 
-                    this.contrasena.equals(contrasena)) {//inicio if compararCredenciales
+            if (this.nombreUsuario.equals(nombreUsuario)
+                    && this.contrasena.equals(contrasena)) {//inicio if compararCredenciales
                 return true;
             }//fin if compararCredenciales
         }//fin if validarNulos
         return false;
     }//fin método autenticar
+
+    public boolean registrarEnBD() {//inicio método registrarEnBD
+        String sql = "INSERT INTO usuarios (nombre_usuario, contrasena, rol) "
+                + "VALUES (?, ?, ?)";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setString(1, this.nombreUsuario);
+            ps.setString(2, this.contrasena);
+            ps.setString(3, this.rol);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+            return false;
+        }//fin catch
+    }//fin método registrarEnBD
+
+    public static Usuario buscarEnBD(String nombreUsuario,
+            String contrasena) {//inicio método buscarEnBD
+        String sql = "SELECT id_usuario, nombre_usuario, contrasena, rol "
+                + "FROM usuarios WHERE nombre_usuario = ? AND contrasena = ?";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setString(1, nombreUsuario);
+            ps.setString(2, contrasena);
+            try (ResultSet rs = ps.executeQuery()) {//inicio try rs
+                if (rs.next()) {//inicio if
+                    return new Usuario(
+                        rs.getInt("id_usuario"),
+                        rs.getString("nombre_usuario"),
+                        rs.getString("contrasena"),
+                        rs.getString("rol")
+                    );
+                }//fin if
+            }//fin try rs
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+        }//fin catch
+        return null;
+    }//fin método buscarEnBD
 
     // Getters y Setters
     public int getIdUsuario() {//inicio método getIdUsuario
