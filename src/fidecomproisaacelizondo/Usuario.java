@@ -45,16 +45,43 @@ public class Usuario implements Serializable {//inicio clase Usuario
         return false;
     }//fin método autenticar
 
+    public static boolean existeUsuario(String nombreUsuario) {//inicio método existeUsuario
+        if (nombreUsuario == null || nombreUsuario.trim().isEmpty()) {//inicio if validarNombre
+            return false;
+        }//fin if validarNombre
+        String sql = "SELECT 1 FROM usuarios WHERE LOWER(nombre_usuario) = LOWER(?)";
+        try (Connection conn = Conexion.obtenerConexion();
+                PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
+            ps.setString(1, nombreUsuario.trim());
+            try (ResultSet rs = ps.executeQuery()) {//inicio try rs
+                return rs.next();
+            }//fin try rs
+        } catch (SQLException e) {//inicio catch
+            e.printStackTrace();
+            return false;
+        }//fin catch
+    }//fin método existeUsuario
+
     public boolean registrarEnBD() {//inicio método registrarEnBD
+        if (nombreUsuario == null || nombreUsuario.trim().isEmpty()) {//inicio if validarVacio
+            return false;
+        }//fin if validarVacio
+        String usuarioLimpio = nombreUsuario.trim();
+        if (existeUsuario(usuarioLimpio)) {//inicio if duplicado
+            return false;
+        }//fin if duplicado
         String sql = "INSERT INTO usuarios (nombre_usuario, contrasena, rol) "
                 + "VALUES (?, ?, ?)";
         try (Connection conn = Conexion.obtenerConexion();
                 PreparedStatement ps = conn.prepareStatement(sql)) {//inicio try
-            ps.setString(1, this.nombreUsuario);
+            ps.setString(1, usuarioLimpio);
             ps.setString(2, this.contrasena);
             ps.setString(3, this.rol);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {//inicio catch
+            if ("23505".equals(e.getSQLState())) {//inicio if claveDuplicada
+                return false;
+            }//fin if claveDuplicada
             e.printStackTrace();
             return false;
         }//fin catch

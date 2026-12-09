@@ -134,4 +134,9 @@ public class Producto implements Serializable {//inicio clase Producto
         this.stockActual = stockActual;
     }//fin método setStockActual
 
+    @Override
+    public String toString() {//inicio método toString
+        return nombrePro + " ($" + String.format("%.2f", precioUnitario)
+                + " | Stock: " + stockActual + ")";
+    }//fin método toString
 }//fin clase Producto
