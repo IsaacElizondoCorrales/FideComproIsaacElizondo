@@ -70,12 +70,14 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         panelPrincipal.add(lblTitulo);
 
         cbCliente = new JComboBox<>();
-        cbCliente.setBounds(30, 60, 480, 40);
+        cbCliente.setBounds(30, 60, 480, 45);
+        cbCliente.setFont(new Font("Arial", Font.PLAIN, 12));
         cbCliente.setBorder(BorderFactory.createTitledBorder("Cliente"));
         panelPrincipal.add(cbCliente);
 
         txtFecha = new JTextField(LocalDate.now().toString());
-        txtFecha.setBounds(530, 60, 370, 40);
+        txtFecha.setBounds(530, 60, 370, 45);
+        txtFecha.setFont(new Font("Arial", Font.PLAIN, 12));
         txtFecha.setBorder(BorderFactory.createTitledBorder("Fecha de emisión"));
         panelPrincipal.add(txtFecha);
 
@@ -85,17 +87,19 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         panelPrincipal.add(lblSubProd);
 
         cbProducto = new JComboBox<>();
-        cbProducto.setBounds(30, 140, 580, 35);
+        cbProducto.setBounds(30, 138, 580, 48);
+        cbProducto.setFont(new Font("Arial", Font.PLAIN, 12));
         cbProducto.setBorder(BorderFactory.createTitledBorder("Seleccionar producto"));
         panelPrincipal.add(cbProducto);
 
         txtCantidad = new JTextField("1");
-        txtCantidad.setBounds(625, 140, 130, 35);
+        txtCantidad.setBounds(625, 138, 130, 48);
+        txtCantidad.setFont(new Font("Arial", Font.PLAIN, 12));
         txtCantidad.setBorder(BorderFactory.createTitledBorder("Cantidad"));
         panelPrincipal.add(txtCantidad);
 
         btnAgregarProducto = new JButton("Agregar");
-        btnAgregarProducto.setBounds(770, 140, 130, 35);
+        btnAgregarProducto.setBounds(770, 143, 130, 38);
         btnAgregarProducto.setBackground(new Color(110, 110, 110));
         btnAgregarProducto.setForeground(Color.WHITE);
         panelPrincipal.add(btnAgregarProducto);
@@ -104,7 +108,7 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         modeloDetalle = new DefaultTableModel(new Object[][]{}, columnasDetalle);
         tablaDetalle = new JTable(modeloDetalle);
         JScrollPane scrollDetalle = new JScrollPane(tablaDetalle);
-        scrollDetalle.setBounds(30, 185, 870, 170);
+        scrollDetalle.setBounds(30, 196, 870, 160);
         panelPrincipal.add(scrollDetalle);
 
         JLabel lblSubtotalTexto = new JLabel("Subtotal:");
