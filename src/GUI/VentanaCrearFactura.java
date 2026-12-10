@@ -8,20 +8,23 @@ import fidecomproisaacelizondo.Factura;
 import fidecomproisaacelizondo.Producto;
 import fidecomproisaacelizondo.Usuario;
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /*
- * Universidad Fidélitas / Programación Cliente/Servidor Concurrente
- * 3er Cuatrimestre
- * Avance 3 (Final): Proyecto 1 - FideCompro
- * Creado por: Isaac Andres Elizondo Corrales
- * Profesor: Mario Alberto Vargas Montes
- * Fecha: 9 de diciembre del 2026
- * Descripcion: Ventana gráfica para la Creación y Emisión de Facturas al por mayor.
+- Universidad Fidélitas / Programación Cliente/Servidor Concurrente
+- 3er Cuatrimestre
+- Avance 3 (Final): Proyecto 1 - FideCompro
+- Creado por: Isaac Andres Elizondo Corrales
+- Profesor: Mario Alberto Vargas Montes
+- Fecha: 9 de diciembre del 2026
+- Descripcion: Ventana gráfica para la Creación y Emisión de Facturas al por mayor.
  */
 public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFactura
 
@@ -29,12 +32,14 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
     private List<Cliente> clientesDisponibles = new ArrayList<>();
     private List<Producto> productosDisponibles = new ArrayList<>();
     private List<DetalleFactura> detallesFactura = new ArrayList<>();
+    private File ultimoArchivoFactura;
 
     private JComboBox<Cliente> cbCliente;
     private JTextField txtFecha;
     private JComboBox<Producto> cbProducto;
     private JTextField txtCantidad;
     private JButton btnAgregarProducto;
+    private JButton btnVerFactura;
     private JButton btnGenerarFactura;
     private JTable tablaDetalle;
     private DefaultTableModel modeloDetalle;
@@ -104,7 +109,9 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         btnAgregarProducto.setForeground(Color.WHITE);
         panelPrincipal.add(btnAgregarProducto);
 
-        String[] columnasDetalle = {"ID", "Nombre", "Tipo", "Precio unitario", "Cantidad", "Subtotal"};
+        String[] columnasDetalle = {
+            "ID", "Nombre", "Tipo", "Precio unitario", "Cantidad", "Subtotal"
+        };
         modeloDetalle = new DefaultTableModel(new Object[][]{}, columnasDetalle);
         tablaDetalle = new JTable(modeloDetalle);
         JScrollPane scrollDetalle = new JScrollPane(tablaDetalle);
@@ -134,6 +141,13 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
         lblTotalValor.setBounds(770, 420, 130, 20);
         panelPrincipal.add(lblTotalValor);
 
+        btnVerFactura = new JButton("Ver factura");
+        btnVerFactura.setBounds(570, 460, 155, 35);
+        btnVerFactura.setBackground(new Color(70, 70, 70));
+        btnVerFactura.setForeground(Color.WHITE);
+        btnVerFactura.setEnabled(false);
+        panelPrincipal.add(btnVerFactura);
+
         btnGenerarFactura = new JButton("Generar factura");
         btnGenerarFactura.setBounds(740, 460, 160, 35);
         btnGenerarFactura.setBackground(new Color(110, 110, 110));
@@ -144,6 +158,7 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
     }//fin método inicializarComponentes
 
     private void cargarDatos() {//inicio cargarDatos
+        localizarUltimoTxt();
         cbCliente.removeAllItems();
         cbProducto.removeAllItems();
         clientesDisponibles.clear();
@@ -191,12 +206,15 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
             try {//inicio parseCant
                 cant = Integer.parseInt(txtCantidad.getText().trim());
             } catch (NumberFormatException ex) {//inicio errCant
-                JOptionPane.showMessageDialog(this, "Cantidad inválida.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Cantidad inválida.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }//fin errCant
 
             if (cant <= 0 || cant > sel.getStockActual()) {//inicio validarStock
-                JOptionPane.showMessageDialog(this, "Cantidad sin stock suficiente.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this,
+                        "Cantidad sin stock suficiente.",
+                        "Advertencia", JOptionPane.WARNING_MESSAGE);
                 return;
             }//fin validarStock
 
@@ -211,26 +229,37 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
                 String.format("%.2f", det.getSubtotal())
             });
             actualizarTotales();
-        });//inicio agregarProd
+        });//fin agregarProd
+
+        btnVerFactura.addActionListener(e -> {//inicio verFactura
+            abrirFacturaTxt();
+        });//fin verFactura
 
         btnGenerarFactura.addActionListener(e -> {//inicio generarFac
             Cliente cliSel = (Cliente) cbCliente.getSelectedItem();
             if (cliSel == null || detallesFactura.isEmpty()) {//inicio validarFac
-                JOptionPane.showMessageDialog(this, "Seleccione cliente y agregue al menos un producto.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this,
+                        "Seleccione cliente y agregue al menos un producto.",
+                        "Advertencia", JOptionPane.WARNING_MESSAGE);
                 return;
             }//fin validarFac
 
             if (!Servidor.isServidorActivo()) {//inicio sinSrv
-                JOptionPane.showMessageDialog(this, "El servidor está inactivo.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "El servidor está inactivo.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }//fin sinSrv
 
-            Usuario u = (usuarioActual != null) ? usuarioActual : new Usuario(1, "admin", "", "Administrador");
-            Factura factura = new Factura(0, txtFecha.getText().trim(), cliSel, u, new ArrayList<>(detallesFactura));
+            Usuario u = (usuarioActual != null) ? usuarioActual
+                    : new Usuario(1, "admin", "", "Administrador");
+            Factura factura = new Factura(0, txtFecha.getText().trim(), cliSel,
+                    u, new ArrayList<>(detallesFactura));
 
             ClienteRed red = new ClienteRed("localhost", 5000);
             if (!red.conectar()) {//inicio sinCon
-                JOptionPane.showMessageDialog(this, "No se pudo conectar al servidor.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this,
+                        "No se pudo conectar al servidor.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }//fin sinCon
 
@@ -238,16 +267,61 @@ public class VentanaCrearFactura extends JFrame {//inicio clase VentanaCrearFact
             red.desconectar();
 
             if (Boolean.TRUE.equals(resp)) {//inicio facOk
-                JOptionPane.showMessageDialog(this, "Factura guardada y archivo generado.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this,
+                        "Factura guardada y archivo generado.",
+                        "Éxito", JOptionPane.INFORMATION_MESSAGE);
                 detallesFactura.clear();
                 modeloDetalle.setRowCount(0);
                 actualizarTotales();
                 cargarDatos();
             } else {//inicio facErr
-                JOptionPane.showMessageDialog(this, "No se pudo generar la factura.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this,
+                        "No se pudo generar la factura.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
             }//fin facErr
         });//fin generarFac
     }//fin agregarEventos
+
+    private void localizarUltimoTxt() {//inicio localizarUltimoTxt
+        File dir = new File(".");
+        File[] txts = dir.listFiles((d, name)
+                -> name.toLowerCase().endsWith(".txt"));
+        if (txts != null && txts.length > 0) {//inicio hayTxt
+            Arrays.sort(txts,
+                    (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            ultimoArchivoFactura = txts[0];
+            btnVerFactura.setEnabled(true);
+        }//fin hayTxt
+    }//fin localizarUltimoTxt
+
+    private void abrirFacturaTxt() {//inicio abrirFacturaTxt
+        try {//inicio tryAbrir
+            File archivo = ultimoArchivoFactura;
+            if (archivo == null || !archivo.exists()) {//inicio buscarTxt
+                JFileChooser chooser = new JFileChooser(".");
+                chooser.setFileFilter(new FileNameExtensionFilter(
+                        "Archivos de factura (*.txt)", "txt"));
+                if (chooser.showOpenDialog(this)
+                        != JFileChooser.APPROVE_OPTION) {//inicio cancelar
+                    return;
+                }//fin cancelar
+                archivo = chooser.getSelectedFile();
+            }//fin buscarTxt
+
+            if (archivo != null && archivo.exists()
+                    && Desktop.isDesktopSupported()) {//inicio desktopOpen
+                Desktop.getDesktop().open(archivo);
+            } else {//inicio sinArchivo
+                JOptionPane.showMessageDialog(this,
+                        "No se encontró el archivo de factura.",
+                        "Aviso", JOptionPane.WARNING_MESSAGE);
+            }//fin sinArchivo
+        } catch (Exception ex) {//inicio errAbrir
+            JOptionPane.showMessageDialog(this,
+                    "No se pudo abrir la factura.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }//fin errAbrir
+    }//fin abrirFacturaTxt
 
     private void actualizarTotales() {//inicio actualizarTotales
         double sub = 0.0;
